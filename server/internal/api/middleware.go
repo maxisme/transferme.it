@@ -41,12 +41,16 @@ func (s *Server) auth(next http.Handler) http.Handler {
 	})
 }
 
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		if i := strings.IndexByte(xff, ','); i >= 0 {
-			return strings.TrimSpace(xff[:i])
+// clientIP trusts X-Forwarded-For only when the deployment says a reverse
+// proxy is in front (TRUST_PROXY), and then only the RIGHTMOST entry — the
+// one appended by our own proxy. Leftmost entries are attacker-controlled,
+// which would let a caller mint a fresh rate-limit bucket per request.
+func clientIP(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			return strings.TrimSpace(parts[len(parts)-1])
 		}
-		return strings.TrimSpace(xff)
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

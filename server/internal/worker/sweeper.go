@@ -78,16 +78,26 @@ func expireAndRefund(ctx context.Context, pool *pgxpool.Pool, q *store.Queries, 
 	}
 
 	for _, row := range expired {
-		if row.OldStatus != 0 {
-			continue
+		// Pending uploads refund their reservation; ready-but-never-collected
+		// transfers refund the committed bytes (same rationale as decline —
+		// the sender shouldn't pay for an undelivered transfer).
+		var err error
+		switch row.OldStatus {
+		case 0:
+			err = qtx.RefundReserved(ctx, store.RefundReservedParams{
+				DeviceID:      row.SenderID,
+				Day:           dayUTC(row.CreatedAt.Time),
+				ReservedBytes: row.CiphertextSize,
+			})
+		case 1:
+			err = qtx.RefundCommitted(ctx, store.RefundCommittedParams{
+				DeviceID:       row.SenderID,
+				Day:            dayUTC(row.CreatedAt.Time),
+				CommittedBytes: row.CiphertextSize,
+			})
 		}
-		err := qtx.RefundReserved(ctx, store.RefundReservedParams{
-			DeviceID:      row.SenderID,
-			Day:           dayUTC(row.CreatedAt.Time),
-			ReservedBytes: row.CiphertextSize,
-		})
 		if err != nil {
-			log.Warn("sweeper: refund reserved failed", "error", err, "transfer_id", row.VictimID)
+			log.Warn("sweeper: refund failed", "error", err, "transfer_id", row.VictimID)
 		}
 	}
 

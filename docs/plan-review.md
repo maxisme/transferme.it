@@ -167,6 +167,25 @@ billing (Phase 10 — `credit_ledger` and tier resolution exist and are ready
 for it), the Swift client (Phases 7–9), P2P (see decision below), and
 Sparkle/notarisation (Phase 11).
 
+## 10.5 Post-build Fable review (2026-07-30) — findings, all fixed
+
+A full-repo review after the build found and fixed: (HIGH) the
+complete-mismatch path refunded the reservation without checking that it
+actually won the pending→failed transition, so a concurrent
+complete/decline/expiry could double-refund and silently eat a *different*
+in-flight transfer's reservation — refund now gated on rows-affected;
+(MED) the reservation day came from the app clock while commit/refund days
+came from the DB's `created_at`, leaking a reservation if create straddled
+UTC midnight — `created_at` is now set explicitly from the same timestamp;
+(MED) the per-IP rate limiter trusted the leftmost `X-Forwarded-For` entry,
+which the caller controls — now rightmost-hop-only and only when
+`TRUST_PROXY` is set (prod sets it; local default off); (LOW) websockets now
+receive a clean close frame on shutdown via `Server.BaseContext`; (LOW)
+ready-but-never-collected transfers that expire now refund their committed
+bytes, matching decline. Crypto/wire format, state-machine authz,
+client/server JSON contract, Swift concurrency, and infra wiring were
+checked and clean.
+
 ## 11. Decisions taken during this build (2026-07-29)
 
 - **This is a brand-new product — there is no cutover.** Plan §9 (credit

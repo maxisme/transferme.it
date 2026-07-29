@@ -63,6 +63,10 @@ module "hetzner" {
     S3_SECRET_KEY = var.r2_secret_access_key
     S3_PATH_STYLE = "true"
 
+    # Caddy fronts every request on the box, so the rightmost
+    # X-Forwarded-For hop is trustworthy for rate limiting.
+    TRUST_PROXY = "true"
+
     ADDR = ":8080"
   }
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -70,6 +71,10 @@ func main() {
 		Addr:              cfg.Addr,
 		Handler:           srv.Routes(),
 		ReadHeaderTimeout: 10 * time.Second,
+		// Root request contexts in the signal context so long-lived websocket
+		// handlers see cancellation and send a clean close frame on shutdown
+		// (Shutdown alone never cancels hijacked connections).
+		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 
 	log.Info("starting", "addr", cfg.Addr, "bucket", cfg.S3Bucket)

@@ -98,8 +98,8 @@ func (q *Queries) CreateDevice(ctx context.Context, arg CreateDeviceParams) (Dev
 
 const createTransfer = `-- name: CreateTransfer :one
 insert into transfer (id, sender_id, recipient_id, status, object_key,
-                      ciphertext_size, ciphertext_sha256, expires_at)
-values ($1, $2, $3, 0, $4, $5, $6, $7)
+                      ciphertext_size, ciphertext_sha256, expires_at, created_at)
+values ($1, $2, $3, 0, $4, $5, $6, $7, $8)
 returning id, sender_id, recipient_id, status, object_key, ciphertext_size, ciphertext_sha256, sealed_header, expires_at, created_at, ready_at, completed_at
 `
 
@@ -111,6 +111,7 @@ type CreateTransferParams struct {
 	CiphertextSize   int64
 	CiphertextSha256 []byte
 	ExpiresAt        pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
 }
 
 func (q *Queries) CreateTransfer(ctx context.Context, arg CreateTransferParams) (Transfer, error) {
@@ -122,6 +123,7 @@ func (q *Queries) CreateTransfer(ctx context.Context, arg CreateTransferParams) 
 		arg.CiphertextSize,
 		arg.CiphertextSha256,
 		arg.ExpiresAt,
+		arg.CreatedAt,
 	)
 	var i Transfer
 	err := row.Scan(

@@ -37,8 +37,8 @@ delete from code where expires_at < now() - interval '1 day';
 
 -- name: CreateTransfer :one
 insert into transfer (id, sender_id, recipient_id, status, object_key,
-                      ciphertext_size, ciphertext_sha256, expires_at)
-values ($1, $2, $3, 0, $4, $5, $6, $7)
+                      ciphertext_size, ciphertext_sha256, expires_at, created_at)
+values ($1, $2, $3, 0, $4, $5, $6, $7, $8)
 returning *;
 
 -- name: TransferByID :one

@@ -398,7 +398,7 @@ func (s *Server) handleCreateTransfer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !s.createLimiter.allow(clientIP(r)) {
+	if !s.createLimiter.allow(clientIP(r, s.cfg.TrustProxy)) {
 		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many transfer creations")
 		return
 	}
@@ -431,9 +431,15 @@ func (s *Server) handleCreateTransfer(w http.ResponseWriter, r *http.Request) {
 			return httpError{http.StatusRequestEntityTooLarge, "file_too_large", "file exceeds the sender's tier limit"}
 		}
 
+		// The same timestamp is stored as created_at and used for the
+		// reservation day, so the later commit/refund legs (which derive the
+		// day from created_at) always hit the row that was reserved —
+		// regardless of midnight crossings or app/DB clock skew.
+		createdAt := time.Now().UTC()
+
 		usage, err := qtx.ReserveUsage(ctx, store.ReserveUsageParams{
 			DeviceID:      dev.ID,
-			Day:           dayUTC(time.Now()),
+			Day:           dayUTC(createdAt),
 			ReservedBytes: req.CiphertextSize,
 		})
 		if err != nil {
@@ -451,6 +457,7 @@ func (s *Server) handleCreateTransfer(w http.ResponseWriter, r *http.Request) {
 			CiphertextSize:   req.CiphertextSize,
 			CiphertextSha256: sha,
 			ExpiresAt:        pgtype.Timestamptz{Time: transferExpiresAt, Valid: true},
+			CreatedAt:        pgtype.Timestamptz{Time: createdAt, Valid: true},
 		})
 		if err != nil {
 			var pgErr *pgconn.PgError
@@ -535,8 +542,14 @@ func (s *Server) handleCompleteTransfer(w http.ResponseWriter, r *http.Request) 
 	}
 	if mismatch {
 		txErr := s.withTx(r.Context(), func(ctx context.Context, qtx *store.Queries) error {
-			if _, err := qtx.FailTransfer(ctx, id); err != nil {
+			n, err := qtx.FailTransfer(ctx, id)
+			if err != nil {
 				return err
+			}
+			// 0 rows means a concurrent complete/decline/expiry already moved
+			// the transfer out of pending — that path owns the refund.
+			if n == 0 {
+				return nil
 			}
 			return qtx.RefundReserved(ctx, store.RefundReservedParams{
 				DeviceID:      dev.ID,

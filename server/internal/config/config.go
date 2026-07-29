@@ -26,6 +26,10 @@ type Config struct {
 	TransferTTL   time.Duration `env:"TRANSFER_TTL" envDefault:"24h"`
 	SweepInterval time.Duration `env:"SWEEP_INTERVAL" envDefault:"30s"`
 
+	// Trust X-Forwarded-For (rightmost hop) for rate limiting. Only set true
+	// when a reverse proxy we control terminates every request path.
+	TrustProxy bool `env:"TRUST_PROXY" envDefault:"false"`
+
 	LogLevel slog.Level `env:"LOG_LEVEL" envDefault:"INFO"`
 }
 

@@ -98,6 +98,7 @@ Struct parsed with `env.Parse` (caarlos0/env/v11):
 | PRESIGN_TTL | time.Duration | `15m` | |
 | TRANSFER_TTL | time.Duration | `24h` | expires_at for new transfers |
 | SWEEP_INTERVAL | time.Duration | `30s` | |
+| TRUST_PROXY | bool | `false` | trust rightmost X-Forwarded-For hop for rate limiting; only behind our own proxy |
 | LOG_LEVEL | slog.Level | `INFO` | slog.Level implements TextUnmarshaler |
 
 ## internal/store/pg.go
@@ -227,8 +228,9 @@ exist (or S3 HeadBucket call — either fine); 503 JSON error if any fails.
   bytes with sha256; `DeviceByTokenHash`. Missing/malformed/unknown → 401
   `unauthorized`. On success: put `store.Device` in context, fire
   `TouchDevice` (same request, ignore error), call next.
-- helper `clientIP(r)`: first value of `X-Forwarded-For` if present, else
-  host part of RemoteAddr.
+- helper `clientIP(r, trustProxy)`: when trustProxy, the RIGHTMOST
+  `X-Forwarded-For` entry (the hop our own proxy appended — leftmost entries
+  are attacker-controlled); otherwise host part of RemoteAddr only.
 
 ### ratelimit.go
 
@@ -301,7 +303,10 @@ Order of checks:
       reserved+committed > tier.DailyBytes → rollback, 429
       `daily_quota_exceeded`.
    e. id = NewV7; `CreateTransfer` (object_key `t/<id>`, expires now+
-      TRANSFER_TTL). Unique-violation on `transfer_inflight_uniq`
+      TRANSFER_TTL, and `created_at` set explicitly to the SAME timestamp
+      used for the reservation day, so commit/refund legs — which derive the
+      day from created_at — can never target a different day than the
+      reservation). Unique-violation on `transfer_inflight_uniq`
       (pgconn.PgError, Code "23505", ConstraintName check) → 409
       `transfer_in_flight`.
    f. commit.
@@ -386,8 +391,10 @@ joined with hyphens. No test file.
 func RunSweeper(ctx context.Context, pool *pgxpool.Pool, q *store.Queries, b *blob.Store, interval time.Duration, log *slog.Logger)
 ```
 Ticker loop; each tick:
-1. In a tx: `ExpireTransfers(100)`; for every row with OldStatus==0:
-   `RefundReserved(sender, createdDayUTC, size)`. Commit.
+1. In a tx: `ExpireTransfers(100)`; rows with OldStatus==0 →
+   `RefundReserved(sender, createdDayUTC, size)`; OldStatus==1 →
+   `RefundCommitted` (an undelivered transfer shouldn't consume quota, same
+   rationale as decline). Commit.
 2. Outside the tx: delete the expired objects concurrently —
    `errgroup.Group` with `SetLimit(8)`, log failures, never abort the loop.
 3. `DeleteExpiredCodes` (ignore count).
