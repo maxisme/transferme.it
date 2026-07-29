@@ -1,0 +1,13 @@
+# Provider binaries / module cache
+**/.terraform/
+
+# Real variable values contain secrets -- only the .example file is committed.
+*.tfvars
+!*.tfvars.example
+
+# State (local backend) and plans
+*.tfstate
+*.tfstate.*
+*.tfplan
+
+# Keep the dependency lock file committed (not ignored).

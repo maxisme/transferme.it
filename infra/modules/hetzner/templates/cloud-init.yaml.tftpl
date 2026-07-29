@@ -1,0 +1,67 @@
+#cloud-config
+# Rendered by Terraform (modules/hetzner) -- first-boot provisioning only.
+
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+
+write_files:
+  # App runtime environment. Consumed by the api service via env_file.
+  # write_files creates /opt/transfermeit as a side effect.
+  - path: /opt/transfermeit/.env
+    owner: root:root
+    permissions: "0600"
+    content: |
+%{ for key, value in app_env ~}
+      ${key}=${value}
+%{ endfor ~}
+
+  # Caddy config: automatic HTTPS (Let's Encrypt) for the API domain,
+  # reverse-proxying to the api container on the compose network.
+  - path: /opt/transfermeit/Caddyfile
+    owner: root:root
+    permissions: "0644"
+    content: |
+      ${api_domain} {
+          reverse_proxy api:8080
+      }
+
+  - path: /opt/transfermeit/docker-compose.yml
+    owner: root:root
+    permissions: "0644"
+    content: |
+      services:
+        api:
+          image: ${api_image}
+          env_file: .env
+          expose:
+            - "8080"
+          restart: unless-stopped
+
+        caddy:
+          image: caddy:2
+          ports:
+            - "80:80"
+            - "443:443"
+          volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy_data:/data
+            - caddy_config:/config
+          restart: unless-stopped
+
+      volumes:
+        caddy_data:
+        caddy_config:
+
+runcmd:
+  # Docker Engine + compose plugin from Docker's official apt repository.
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+  - chmod a+r /etc/apt/keyrings/docker.asc
+  - echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list
+  - apt-get update
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  - systemctl enable --now docker
+  # Bring up the stack (api + caddy).
+  - docker compose -f /opt/transfermeit/docker-compose.yml up -d
