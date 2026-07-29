@@ -52,16 +52,17 @@ module "hetzner" {
     # Pooled connection -- ordinary query traffic.
     DATABASE_URL = module.neon.connection_uri_pooled
     # Direct (unpooled) connection -- REQUIRED for LISTEN/NOTIFY realtime.
-    DATABASE_URL_DIRECT = module.neon.connection_uri_direct
+    LISTEN_DATABASE_URL = module.neon.connection_uri_direct
 
     # R2 via its S3-compatible API. Access keys are created manually in the
     # Cloudflare dashboard (the provider cannot create them) -- see README.
-    S3_ENDPOINT          = module.cloudflare.s3_endpoint
-    S3_REGION            = "auto"
-    S3_BUCKET            = module.cloudflare.bucket_name
-    S3_ACCESS_KEY_ID     = var.r2_access_key_id
-    S3_SECRET_ACCESS_KEY = var.r2_secret_access_key
+    S3_ENDPOINT   = module.cloudflare.s3_endpoint
+    S3_REGION     = "auto"
+    S3_BUCKET     = module.cloudflare.bucket_name
+    S3_ACCESS_KEY = var.r2_access_key_id
+    S3_SECRET_KEY = var.r2_secret_access_key
+    S3_PATH_STYLE = "true"
 
-    PORT = "8080"
+    ADDR = ":8080"
   }
 }

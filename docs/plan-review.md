@@ -157,5 +157,17 @@ Hetzner + Cloudflare R2 + Neon.
 
 Deferred (consciously): OpenTelemetry wiring (slog only for now), Stripe
 billing (Phase 10 — `credit_ledger` and tier resolution exist and are ready
-for it), the Swift client (Phases 7–9), P2P tiers (Phases 8.1–8.4, §12), and
+for it), the Swift client (Phases 7–9), P2P (see decision below), and
 Sparkle/notarisation (Phase 11).
+
+## 11. Decisions taken during this build (2026-07-29)
+
+- **This is a brand-new product — there is no cutover.** Plan §9 (credit
+  migration from the old app) is void; nothing migrates.
+- **§12 tier 2 (internet direct) is dropped.** v1 transports are same-network
+  (Bonjour/`NWConnection`) and relay only. Consequences: no QUIC hole punch,
+  no STUN responder, no ICE-style candidate signalling over the websocket —
+  the server needs **zero** P2P support, and plan phases 8.2–8.4 collapse to
+  just 8.1 (LAN transport) + the existing transport race against relay. The
+  sealed byte format stays identical on both paths, so this decision is
+  reversible later without protocol changes.

@@ -7,7 +7,7 @@ needs none of this** — use the docker-compose setup in the repo root instead.
 
 | Module | Provider | Resources |
 | --- | --- | --- |
-| `modules/hetzner` | `hetznercloud/hcloud` | One small server (default `cax11`/ARM in `fsn1`, Debian 12), SSH key, firewall (22 restricted / 80 / 443 / UDP 3478 for future STUN). Cloud-init installs Docker Engine + compose plugin from Docker's apt repo and starts an `api` + `caddy` compose stack under `/opt/transfermeit`. Caddy auto-provisions Let's Encrypt TLS for the API domain. |
+| `modules/hetzner` | `hetznercloud/hcloud` | One small server (default `cax11`/ARM in `fsn1`, Debian 12), SSH key, firewall (22 restricted / 80 / 443). Cloud-init installs Docker Engine + compose plugin from Docker's apt repo and starts an `api` + `caddy` compose stack under `/opt/transfermeit`. Caddy auto-provisions Let's Encrypt TLS for the API domain. |
 | `modules/cloudflare` | `cloudflare/cloudflare` v5 | R2 bucket for transfer objects, R2 lifecycle rules (abort multipart uploads after 1 day, delete objects after `object_ttl_days`, default 2 — safety net only; the app deletes on ack), unproxied A record `api.<zone>` → Hetzner IP. |
 | `modules/neon` | `kislerdm/neon` | Neon Postgres project (pg 17, default `aws-eu-central-1`) with a `main` branch, `transfermeit` database and role. |
 

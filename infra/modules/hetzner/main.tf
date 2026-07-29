@@ -51,15 +51,6 @@ resource "hcloud_firewall" "api" {
     port        = "443"
     source_ips  = ["0.0.0.0/0", "::/0"]
   }
-
-  # STUN (future) -- reserved for NAT traversal / P2P assist.
-  rule {
-    description = "STUN (future)"
-    direction   = "in"
-    protocol    = "udp"
-    port        = "3478"
-    source_ips  = ["0.0.0.0/0", "::/0"]
-  }
 }
 
 resource "hcloud_server" "api" {
