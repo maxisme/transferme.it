@@ -164,6 +164,18 @@ Sparkle/notarisation (Phase 11).
 
 - **This is a brand-new product — there is no cutover.** Plan §9 (credit
   migration from the old app) is void; nothing migrates.
+- **Codes are words now, not character strings.** Generated codes are three
+  hyphen-joined words from the embedded EFF short wordlist (1296 words),
+  e.g. `acid-baker-cabin` (~31 bits vs the plan's 40). Rationale: a guessed
+  code only lets a stranger *offer* a transfer (recipient must accept), and
+  lookups are rate-limited — so we trade ~9 bits for codes humans can say
+  aloud. Custom paid codes are free-form slugs (8–32 chars). The SAS shares
+  the same wordlist.
+- **Client scope additions for Phase 9** (asked for 2026-07-29): (a) drag a
+  file onto the menu bar icon — already plan §6.4; needs a small AppKit shim
+  on the status item since `MenuBarExtra` doesn't accept drops on the icon
+  natively; (b) **Finder right-click → Share** — new: ship a macOS Share
+  Extension target that accepts file URLs and hands them to the app.
 - **§12 tier 2 (internet direct) is dropped.** v1 transports are same-network
   (Bonjour/`NWConnection`) and relay only. Consequences: no QUIC hole punch,
   no STUN responder, no ICE-style candidate signalling over the websocket —

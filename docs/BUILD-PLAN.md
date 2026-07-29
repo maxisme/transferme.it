@@ -58,11 +58,8 @@ internal/api/handlers.go
 internal/api/ws.go
 internal/api/ratelimit.go
 internal/api/sas.go
-internal/api/wordlist.go
-internal/api/sas_test.go
 internal/blob/blob.go
 internal/quota/tiers.go
-internal/quota/tiers_test.go
 internal/realtime/hub.go
 internal/realtime/listener.go
 internal/worker/sweeper.go
@@ -128,8 +125,8 @@ func ForBalance(cents int64) Limits
 - 500 ≤ cents < 2000: `{5 GiB, 50 GiB, 30m, true, false}`
 - cents ≥ 2000: `{20 GiB, 250 GiB, 60m, true, true}`
 
-`tiers_test.go`: table test over the three bands + boundaries (499, 500,
-1999, 2000).
+No test file — the server has no test files at all; the smoke script is the
+verification.
 
 ## internal/blob/blob.go
 
@@ -270,16 +267,25 @@ New 32 random bytes, RotateDeviceToken. Resp 200 `{"auth_token":"<b64url>"}`.
 **POST /v1/codes** (auth)
 Req: `{"kind":"rotating"|"permanent"|"custom","code":"<only for custom>"}`.
 Rate limit per device first (429). Tier = `quota.ForBalance(CreditBalance)`.
-- rotating: generate 8 chars from alphabet
-  `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` using crypto/rand; expires = now +
-  tier.CodeTTL; `InsertCode` (kind 0); on 0 rows (collision) retry, max 5
-  attempts then 500 `internal`.
+
+Generated codes are **three words** from the embedded `codeWords` list
+(`internal/api/codewords.go`, 1296 entries — already in the repo, do not
+edit), joined with hyphens, e.g. `acid-baker-cabin` (~31 bits — enough
+because a guessed code only lets a stranger *offer* a transfer, and lookups
+are rate-limited). Pick each word with crypto/rand using rejection sampling
+so the index is unbiased: read a uint16, reject values ≥ 64800 (50×1296),
+else mod 1296.
+
+- rotating: 3 words as above; expires = now + tier.CodeTTL; `InsertCode`
+  (kind 0); on 0 rows (collision) retry, max 5 attempts then 500 `internal`.
 - permanent: requires tier.PermanentCode else 402 `payment_required`; code
   generated same way; expiry = year-9999 sentinel; kind 1.
-- custom: requires tier.CustomCode else 402; req.code must match
-  `^[A-HJ-NP-Z2-9]{8,16}$` else 400 `invalid_code`; expiry sentinel; kind 2;
-  0 rows → 409 `code_taken`.
-Resp 201: `{"code":"...","kind":"rotating","expires_at":"..."}`.
+- custom: requires tier.CustomCode else 402; req.code lowercased must match
+  `^[a-z0-9]+(-[a-z0-9]+){1,3}$` with total length 8–32 else 400
+  `invalid_code`; expiry sentinel; kind 2; 0 rows → 409 `code_taken`.
+Resp 201: `{"code":"acid-baker-cabin","kind":"rotating","expires_at":"..."}`.
+Lookup normalisation (create-transfer handler): lowercase + trim the
+recipient_code before `LiveCodeOwner`.
 
 **POST /v1/transfers** (auth, sender)
 Req: `{"recipient_code":"...","ciphertext_size":123,"ciphertext_sha256":"<b64 of 32 bytes>"}`.
@@ -365,17 +371,14 @@ clients are native apps). `hub.Subscribe(device)`, defer cancel. Two loops:
   timeout; failure → close), ctx.Done.
 Close with StatusNormalClosure on shutdown.
 
-### sas.go + wordlist.go
+### sas.go (uses codewords.go — no separate wordlist)
 
 ```go
 func SAS(senderPub, recipientPub []byte, transferID uuid.UUID) string
 ```
-`h = sha256(senderPub || recipientPub || transferID[:])`;
-`words[h[0]] + "-" + words[h[1]] + "-" + words[h[2]] + "-" + words[h[3]]`.
-`wordlist.go`: `var words = [256]string{...}` — 256 distinct, lowercase,
-common, unambiguous English words of 3–6 letters (write them out).
-`sas_test.go`: assert 256 entries, all unique, all non-empty lowercase;
-assert SAS is deterministic and changes when any input changes.
+`h = sha256(senderPub || recipientPub || transferID[:])`; four words, each
+`codeWords[binary.BigEndian.Uint16(h[2i:2i+2]) % 1296]` for i in 0..3,
+joined with hyphens. No test file.
 
 ## internal/worker/sweeper.go
 
@@ -449,7 +452,8 @@ Targets: `up` (docker compose up -d), `down`, `run` (export $(cat .env.example
 1. readyz returns 200.
 2. Register recipient (random 32-byte b64 pubkey) → RTOK, RID.
 3. Register sender → STOK.
-4. Recipient issues rotating code → CODE (assert 8 chars).
+4. Recipient issues rotating code → CODE (assert it matches
+   `^[a-z]+-[a-z]+-[a-z]+$`).
 5. Start wsprobe in background as recipient: `go run ./scripts/wsprobe`
    (env: WS_URL=ws://localhost:8080/v1/ws, TOKEN=$RTOK), stdout to temp file.
 6. Create 1 MiB random file; SIZE; SHA=$(openssl dgst -sha256 -binary f | base64).
@@ -493,7 +497,8 @@ repo yet.
 ## Acceptance — ALL must pass before you report done
 
 1. `go build ./...`, `go vet ./...` clean.
-2. `go test ./...` passes (quota + sas tests).
+2. No test files anywhere in the server — the smoke script is the
+   verification. Comments only where a constraint is genuinely non-obvious.
 3. You do NOT need to run compose/the server/smoke — the orchestrator will.
    But the smoke script must be `bash -n` clean and the compose file valid
    YAML.
