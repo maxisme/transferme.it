@@ -98,6 +98,13 @@ checksum support has had gaps. If it ever doesn't, the fallback is verifying
 size only and letting the AEAD catch corruption at decrypt (which it does by
 construction), losing only the pre-download integrity signal.
 
+Empirical result from the local run: the SDK presigner binds the checksum
+into the signed **query string**, and MinIO accepts a body that doesn't
+match it — so locally the fallback path (size check at complete + AEAD at
+decrypt) is what's actually protecting integrity. The smoke test prints a
+WARN for this rather than failing. Verify R2's behaviour during the staging
+soak.
+
 ## 6. Presigned PUT cannot cap the upload size — know the residual risk
 
 S3-style presigned **PUT** cannot enforce `Content-Length` (only presigned

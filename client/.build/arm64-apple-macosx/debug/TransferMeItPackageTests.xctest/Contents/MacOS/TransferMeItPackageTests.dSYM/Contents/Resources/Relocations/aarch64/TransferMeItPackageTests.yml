@@ -1,0 +1,5 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     '/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeItPackageTests.xctest/Contents/MacOS/TransferMeItPackageTests'
+relocations:     []
+...

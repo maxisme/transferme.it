@@ -1,0 +1,12 @@
+{
+  "": {
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferKitTests.build/master.swiftdeps"
+  },
+  "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/Tests/TransferKitTests/WireFormatTests.swift": {
+    "dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferKitTests.build/WireFormatTests.d",
+    "object": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferKitTests.build/WireFormatTests.swift.o",
+    "swiftmodule": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferKitTests.build/WireFormatTests~partial.swiftmodule",
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferKitTests.build/WireFormatTests.swiftdeps",
+    "diagnostics": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferKitTests.build/WireFormatTests.dia"
+  }
+}

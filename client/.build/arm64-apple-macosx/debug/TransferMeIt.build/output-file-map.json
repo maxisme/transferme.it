@@ -1,0 +1,40 @@
+{
+  "": {
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/master.swiftdeps"
+  },
+  "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/Sources/TransferMeIt/AppModel.swift": {
+    "dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/AppModel.d",
+    "object": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/AppModel.swift.o",
+    "swiftmodule": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/AppModel~partial.swiftmodule",
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/AppModel.swiftdeps",
+    "diagnostics": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/AppModel.dia"
+  },
+  "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/Sources/TransferMeIt/ContentView.swift": {
+    "dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/ContentView.d",
+    "object": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/ContentView.swift.o",
+    "swiftmodule": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/ContentView~partial.swiftmodule",
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/ContentView.swiftdeps",
+    "diagnostics": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/ContentView.dia"
+  },
+  "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/Sources/TransferMeIt/IncomingList.swift": {
+    "dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/IncomingList.d",
+    "object": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/IncomingList.swift.o",
+    "swiftmodule": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/IncomingList~partial.swiftmodule",
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/IncomingList.swiftdeps",
+    "diagnostics": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/IncomingList.dia"
+  },
+  "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/Sources/TransferMeIt/SettingsView.swift": {
+    "dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/SettingsView.d",
+    "object": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/SettingsView.swift.o",
+    "swiftmodule": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/SettingsView~partial.swiftmodule",
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/SettingsView.swiftdeps",
+    "diagnostics": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/SettingsView.dia"
+  },
+  "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/Sources/TransferMeIt/TransferMeItApp.swift": {
+    "dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/TransferMeItApp.d",
+    "object": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/TransferMeItApp.swift.o",
+    "swiftmodule": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/TransferMeItApp~partial.swiftmodule",
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/TransferMeItApp.swiftdeps",
+    "diagnostics": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeIt.build/TransferMeItApp.dia"
+  }
+}

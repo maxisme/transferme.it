@@ -1,0 +1,12 @@
+{
+  "": {
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeItPackageTests.build/master.swiftdeps"
+  },
+  "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeItPackageTests.derived/runner.swift": {
+    "dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeItPackageTests.build/runner.d",
+    "object": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeItPackageTests.build/runner.swift.o",
+    "swiftmodule": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeItPackageTests.build/runner~partial.swiftmodule",
+    "swift-dependencies": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeItPackageTests.build/runner.swiftdeps",
+    "diagnostics": "/Users/maximilianmitchell/Documents/repos/transfermeit-v2/client/.build/arm64-apple-macosx/debug/TransferMeItPackageTests.build/runner.dia"
+  }
+}
