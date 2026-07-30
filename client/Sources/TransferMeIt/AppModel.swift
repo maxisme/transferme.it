@@ -171,8 +171,9 @@ final class AppModel {
         sendProgress = 0
         defer { sendProgress = nil }
         do {
-            let result = try await Sender().send(file: url, toCode: recipient, api: api)
-            lastSAS = result.sas
+            try await Sender().send(file: url, toCode: recipient, api: api) { sas in
+                await MainActor.run { self.lastSAS = sas }
+            }
             banner = "Sent."
         } catch {
             banner = friendly(error)

@@ -105,6 +105,8 @@ echo "12. recipient inbox"
 RESP=$(curl -s "$BASE/v1/transfers/inbox" -H "Authorization: Bearer $RTOK")
 echo "$RESP" | jq -e --arg id "$TRANSFER_ID" '.transfers[] | select(.transfer_id == $id)' >/dev/null \
   || { echo "FAIL: inbox missing transfer: $RESP"; exit 1; }
+SAS_INBOX=$(echo "$RESP" | jq -r --arg id "$TRANSFER_ID" '.transfers[] | select(.transfer_id == $id) | .sas')
+[ "$SAS_INBOX" = "$SAS_SENDER" ] || { echo "FAIL: inbox sas mismatch: $SAS_INBOX != $SAS_SENDER"; exit 1; }
 
 echo "13. accept"
 RESP=$(curl -s -X POST "$BASE/v1/transfers/$TRANSFER_ID/accept" -H "Authorization: Bearer $RTOK")
@@ -141,6 +143,32 @@ TRANSFER_ID2=$(echo "$RESP" | jq -r .transfer_id)
 RESP=$(curl -s -X POST "$BASE/v1/transfers/$TRANSFER_ID2/decline" -H "Authorization: Bearer $RTOK")
 STATUS=$(echo "$RESP" | jq -r .status)
 [ "$STATUS" = "declined" ] || { echo "FAIL: decline: $RESP"; exit 1; }
+
+echo "17. third transfer + cancel"
+RESP=$(curl -s -X POST "$BASE/v1/transfers" -H "Authorization: Bearer $STOK" \
+  -H "Content-Type: application/json" \
+  -d "{\"recipient_code\":\"$CODE\",\"ciphertext_size\":$SIZE2,\"ciphertext_sha256\":\"$SHA2\"}")
+TRANSFER_ID3=$(echo "$RESP" | jq -r .transfer_id)
+[ -n "$TRANSFER_ID3" ] && [ "$TRANSFER_ID3" != "null" ] || { echo "FAIL: third create: $RESP"; exit 1; }
+
+CCODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/v1/transfers/$TRANSFER_ID3/cancel" -H "Authorization: Bearer $RTOK")
+[ "$CCODE" = "403" ] || { echo "FAIL: recipient cancel got $CCODE, expected 403"; exit 1; }
+
+RESP=$(curl -s -X POST "$BASE/v1/transfers/$TRANSFER_ID3/cancel" -H "Authorization: Bearer $STOK")
+STATUS=$(echo "$RESP" | jq -r .status)
+[ "$STATUS" = "cancelled" ] || { echo "FAIL: cancel: $RESP"; exit 1; }
+
+RESP=$(curl -s -X POST "$BASE/v1/transfers/$TRANSFER_ID3/cancel" -H "Authorization: Bearer $STOK")
+STATUS=$(echo "$RESP" | jq -r .status)
+[ "$STATUS" = "cancelled" ] || { echo "FAIL: repeat cancel is not a no-op: $RESP"; exit 1; }
+
+echo "18. pair is free after cancel"
+RESP=$(curl -s -X POST "$BASE/v1/transfers" -H "Authorization: Bearer $STOK" \
+  -H "Content-Type: application/json" \
+  -d "{\"recipient_code\":\"$CODE\",\"ciphertext_size\":$SIZE2,\"ciphertext_sha256\":\"$SHA2\"}")
+TRANSFER_ID4=$(echo "$RESP" | jq -r .transfer_id)
+[ -n "$TRANSFER_ID4" ] && [ "$TRANSFER_ID4" != "null" ] || { echo "FAIL: create after cancel: $RESP"; exit 1; }
+curl -s -o /dev/null -X POST "$BASE/v1/transfers/$TRANSFER_ID4/cancel" -H "Authorization: Bearer $STOK"
 
 kill "$WSPID" 2>/dev/null || true
 wait "$WSPID" 2>/dev/null || true

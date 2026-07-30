@@ -53,6 +53,16 @@ make smoke              # end-to-end smoke test against the running API
 | `GET /healthz` | none | liveness |
 | `GET /readyz` | none | readiness (DB + storage) |
 
+## Mac app
+
+`make client-app` builds the release binary, assembles
+`client/build/Transfer Me It.app`, and codesigns it with the hardened
+runtime. It signs with the local Apple Development identity by default;
+for a notarizable direct-download build, set `SIGN_IDENTITY` to the
+Developer ID Application identity — that env var is the only change
+needed. Signing locally keeps the code identity stable across rebuilds,
+so Keychain items survive.
+
 ## Repo layout
 
 - `cmd/api` — server entrypoint

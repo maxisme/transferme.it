@@ -598,11 +598,63 @@ func (s *Server) handleCompleteTransfer(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 }
 
+// --- POST /v1/transfers/{id}/cancel ---
+
+func (s *Server) handleCancelTransfer(w http.ResponseWriter, r *http.Request) {
+	dev, _ := deviceFromContext(r.Context())
+	id, ok := parseTransferID(w, r)
+	if !ok {
+		return
+	}
+
+	transfer, err := s.q.TransferByID(r.Context(), id)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, "not_found", "transfer not found")
+		return
+	}
+	if transfer.SenderID != dev.ID {
+		writeErr(w, http.StatusForbidden, "forbidden", "only the sender can cancel a transfer")
+		return
+	}
+
+	cancelled := false
+	txErr := s.withTx(r.Context(), func(ctx context.Context, qtx *store.Queries) error {
+		row, err := qtx.CancelTransfer(ctx, store.CancelTransferParams{ID: id, SenderID: dev.ID})
+		if err != nil {
+			// No rows means a concurrent complete/decline/expiry already moved
+			// the transfer out of pending — that path owns the refund.
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		cancelled = true
+		return qtx.RefundReserved(ctx, store.RefundReservedParams{
+			DeviceID:      row.SenderID,
+			Day:           dayUTC(row.CreatedAt.Time),
+			ReservedBytes: row.CiphertextSize,
+		})
+	})
+	if txErr != nil {
+		s.writeTxError(w, txErr)
+		return
+	}
+
+	if cancelled {
+		if err := s.blob.Delete(r.Context(), transfer.ObjectKey); err != nil {
+			s.log.Warn("cancel: delete object failed", "error", err, "object_key", transfer.ObjectKey)
+		}
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"status": "cancelled"})
+}
+
 // --- GET /v1/transfers/inbox ---
 
 type inboxItem struct {
 	TransferID     string `json:"transfer_id"`
 	CiphertextSize int64  `json:"ciphertext_size"`
+	SAS            string `json:"sas"`
 	CreatedAt      string `json:"created_at"`
 	ExpiresAt      string `json:"expires_at"`
 }
@@ -621,6 +673,7 @@ func (s *Server) handleInbox(w http.ResponseWriter, r *http.Request) {
 		items = append(items, inboxItem{
 			TransferID:     row.ID.String(),
 			CiphertextSize: row.CiphertextSize,
+			SAS:            SAS(row.SenderSealPubkey, dev.SealPubkey, row.ID),
 			CreatedAt:      row.CreatedAt.Time.UTC().Format(time.RFC3339),
 			ExpiresAt:      row.ExpiresAt.Time.UTC().Format(time.RFC3339),
 		})

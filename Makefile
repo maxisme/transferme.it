@@ -1,4 +1,4 @@
-.PHONY: up down run vet generate smoke tidy client client-test
+.PHONY: up down run vet generate smoke tidy client client-test client-app
 
 up:
 	docker compose up -d
@@ -26,3 +26,6 @@ client:
 
 client-test:
 	cd client && swift test
+
+client-app:
+	cd client && bash scripts/bundle.sh

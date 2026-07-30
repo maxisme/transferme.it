@@ -51,6 +51,7 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /v1/transfers", s.auth(http.HandlerFunc(s.handleCreateTransfer)))
 	mux.Handle("GET /v1/transfers/inbox", s.auth(http.HandlerFunc(s.handleInbox)))
 	mux.Handle("POST /v1/transfers/{id}/complete", s.auth(http.HandlerFunc(s.handleCompleteTransfer)))
+	mux.Handle("POST /v1/transfers/{id}/cancel", s.auth(http.HandlerFunc(s.handleCancelTransfer)))
 	mux.Handle("POST /v1/transfers/{id}/accept", s.auth(http.HandlerFunc(s.handleAcceptTransfer)))
 	mux.Handle("POST /v1/transfers/{id}/ack", s.auth(http.HandlerFunc(s.handleAckTransfer)))
 	mux.Handle("POST /v1/transfers/{id}/decline", s.auth(http.HandlerFunc(s.handleDeclineTransfer)))

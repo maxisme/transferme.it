@@ -69,11 +69,18 @@ from prev
 where t.id = prev.prev_id
 returning t.*, prev.old_status;
 
+-- name: CancelTransfer :one
+update transfer set status = 5, completed_at = now()
+where id = $1 and sender_id = $2 and status = 0
+returning *;
+
 -- name: Inbox :many
-select id, sender_id, ciphertext_size, created_at, expires_at
-from transfer
-where recipient_id = $1 and status = 1
-order by created_at;
+select t.id, t.sender_id, t.ciphertext_size, t.created_at, t.expires_at,
+       d.seal_pubkey as sender_seal_pubkey
+from transfer t
+join device d on d.id = t.sender_id
+where t.recipient_id = $1 and t.status = 1
+order by t.created_at;
 
 -- name: ExpireTransfers :many
 with victims as (

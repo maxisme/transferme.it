@@ -25,6 +25,9 @@ struct IncomingList: View {
                 Text(item.createdAt, format: .relative(presentation: .named))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Text("Safety words: \(item.sas)")
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
             }
             Spacer()
             Button("Decline") {

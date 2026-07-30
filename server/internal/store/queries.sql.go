@@ -43,6 +43,37 @@ func (q *Queries) AckTransfer(ctx context.Context, arg AckTransferParams) (Trans
 	return i, err
 }
 
+const cancelTransfer = `-- name: CancelTransfer :one
+update transfer set status = 5, completed_at = now()
+where id = $1 and sender_id = $2 and status = 0
+returning id, sender_id, recipient_id, status, object_key, ciphertext_size, ciphertext_sha256, sealed_header, expires_at, created_at, ready_at, completed_at
+`
+
+type CancelTransferParams struct {
+	ID       uuid.UUID
+	SenderID uuid.UUID
+}
+
+func (q *Queries) CancelTransfer(ctx context.Context, arg CancelTransferParams) (Transfer, error) {
+	row := q.db.QueryRow(ctx, cancelTransfer, arg.ID, arg.SenderID)
+	var i Transfer
+	err := row.Scan(
+		&i.ID,
+		&i.SenderID,
+		&i.RecipientID,
+		&i.Status,
+		&i.ObjectKey,
+		&i.CiphertextSize,
+		&i.CiphertextSha256,
+		&i.SealedHeader,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.ReadyAt,
+		&i.CompletedAt,
+	)
+	return i, err
+}
+
 const commitUsage = `-- name: CommitUsage :exec
 update usage_daily
 set reserved_bytes  = greatest(reserved_bytes - $3, 0),
@@ -374,18 +405,21 @@ func (q *Queries) FailTransfer(ctx context.Context, id uuid.UUID) (int64, error)
 }
 
 const inbox = `-- name: Inbox :many
-select id, sender_id, ciphertext_size, created_at, expires_at
-from transfer
-where recipient_id = $1 and status = 1
-order by created_at
+select t.id, t.sender_id, t.ciphertext_size, t.created_at, t.expires_at,
+       d.seal_pubkey as sender_seal_pubkey
+from transfer t
+join device d on d.id = t.sender_id
+where t.recipient_id = $1 and t.status = 1
+order by t.created_at
 `
 
 type InboxRow struct {
-	ID             uuid.UUID
-	SenderID       uuid.UUID
-	CiphertextSize int64
-	CreatedAt      pgtype.Timestamptz
-	ExpiresAt      pgtype.Timestamptz
+	ID               uuid.UUID
+	SenderID         uuid.UUID
+	CiphertextSize   int64
+	CreatedAt        pgtype.Timestamptz
+	ExpiresAt        pgtype.Timestamptz
+	SenderSealPubkey []byte
 }
 
 func (q *Queries) Inbox(ctx context.Context, recipientID uuid.UUID) ([]InboxRow, error) {
@@ -403,6 +437,7 @@ func (q *Queries) Inbox(ctx context.Context, recipientID uuid.UUID) ([]InboxRow,
 			&i.CiphertextSize,
 			&i.CreatedAt,
 			&i.ExpiresAt,
+			&i.SenderSealPubkey,
 		); err != nil {
 			return nil, err
 		}

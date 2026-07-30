@@ -41,6 +41,10 @@ public actor APIClient {
         try await runVoid(makeRequest(path: "v1/transfers/\(transferID)/complete", method: "POST", jsonBody: body))
     }
 
+    public func cancelTransfer(transferID: String) async throws {
+        try await runVoid(makeRequest(path: "v1/transfers/\(transferID)/cancel", method: "POST", jsonBody: nil))
+    }
+
     public func inbox() async throws -> InboxResponse {
         try await run(makeRequest(path: "v1/transfers/inbox", method: "GET", jsonBody: nil))
     }
