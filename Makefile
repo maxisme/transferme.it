@@ -1,4 +1,4 @@
-.PHONY: up down run vet generate smoke tidy client client-test client-app
+.PHONY: up down run vet generate smoke tidy client client-test client-app client-notarize
 
 up:
 	docker compose up -d
@@ -29,3 +29,6 @@ client-test:
 
 client-app:
 	cd client && bash scripts/bundle.sh
+
+client-notarize:
+	cd client && bash scripts/notarize.sh
