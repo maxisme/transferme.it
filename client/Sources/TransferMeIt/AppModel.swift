@@ -22,11 +22,14 @@ final class AppModel {
     @ObservationIgnored private var api: APIClient?
     @ObservationIgnored private var realtime: RealtimeClient?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
+    @ObservationIgnored private var renewTask: Task<Void, Never>?
     @ObservationIgnored private var authToken: Data?
     @ObservationIgnored private var privateKey: Curve25519.KeyAgreement.PrivateKey?
     @ObservationIgnored private var started = false
 
     private let appVersion = "1.0"
+    private let renewLeadTime: TimeInterval = 10 * 60
+    private let renewRetryDelay: TimeInterval = 60
 
     private var baseURL: URL {
         URL(string: serverURL) ?? URL(string: "http://localhost:8080")!
@@ -105,8 +108,22 @@ final class AppModel {
             let response = try await api.createCode(kind: "rotating")
             code = response.code
             codeExpiresAt = response.expiresAt
+            scheduleRenewal(at: response.expiresAt.addingTimeInterval(-renewLeadTime))
         } catch {
             banner = friendly(error)
+            scheduleRenewal(at: Date().addingTimeInterval(renewRetryDelay))
+        }
+    }
+
+    // Rotate before the code actually dies. The server keeps the old code alive
+    // until its own expiry, so a code already shared with someone still works
+    // through the overlap.
+    private func scheduleRenewal(at fireAt: Date) {
+        renewTask?.cancel()
+        renewTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, fireAt.timeIntervalSinceNow)))
+            guard !Task.isCancelled, let self else { return }
+            await self.issueCode()
         }
     }
 
@@ -169,6 +186,8 @@ final class AppModel {
     func resetDevice() {
         eventTask?.cancel()
         eventTask = nil
+        renewTask?.cancel()
+        renewTask = nil
         try? KeyStore().delete()
         authToken = nil
         privateKey = nil
