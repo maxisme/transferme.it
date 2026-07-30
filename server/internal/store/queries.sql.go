@@ -242,6 +242,34 @@ func (q *Queries) DeleteExpiredCodes(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteOldTransfers = `-- name: DeleteOldTransfers :execrows
+delete from transfer where id in (
+  select id from transfer
+  where status in (2, 3, 4, 5)
+    and coalesce(completed_at, created_at) < now() - interval '30 days'
+  limit 1000)
+`
+
+func (q *Queries) DeleteOldTransfers(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldTransfers)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOldUsage = `-- name: DeleteOldUsage :execrows
+delete from usage_daily where day < current_date - 30
+`
+
+func (q *Queries) DeleteOldUsage(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldUsage)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deviceByID = `-- name: DeviceByID :one
 select id, auth_token_sha256, seal_pubkey, platform, app_version, created_at, last_seen_at from device where id = $1
 `

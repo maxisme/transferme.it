@@ -16,7 +16,13 @@ final class AppModel {
     var deviceID: String?
 
     var serverURL: String = UserDefaults.standard.string(forKey: "serverURL") ?? "http://localhost:8080" {
-        didSet { UserDefaults.standard.set(serverURL, forKey: "serverURL") }
+        didSet {
+            UserDefaults.standard.set(serverURL, forKey: "serverURL")
+            guard deviceReady else { return }
+            makeClients()
+            startRealtime()
+            Task { await issueCode(); await refreshInbox() }
+        }
     }
 
     @ObservationIgnored private var api: APIClient?
@@ -30,6 +36,7 @@ final class AppModel {
     private let appVersion = "1.0"
     private let renewLeadTime: TimeInterval = 10 * 60
     private let renewRetryDelay: TimeInterval = 60
+    private let renewMinDelay: TimeInterval = 30
 
     private var baseURL: URL {
         URL(string: serverURL) ?? URL(string: "http://localhost:8080")!
@@ -41,7 +48,6 @@ final class AppModel {
 
     func start() async {
         guard !started else { return }
-        started = true
         do {
             let store = try KeyStore.load()
             if let token = store.authToken, let key = store.sealPrivateKey, let id = store.deviceID {
@@ -51,6 +57,7 @@ final class AppModel {
             } else {
                 try await register()
             }
+            started = true
             deviceReady = true
             makeClients()
             await issueCode()
@@ -92,8 +99,16 @@ final class AppModel {
                 guard let self else { return }
                 switch event {
                 case .message(let type, _):
-                    if type == "transfer.offered" || type == "transfer.completed" {
+                    switch type {
+                    case "transfer.declined":
+                        self.banner = "Your transfer was declined."
+                    case "transfer.completed":
+                        self.banner = "Your transfer was collected."
                         await self.refreshInbox()
+                    case "transfer.offered":
+                        await self.refreshInbox()
+                    default:
+                        break
                     }
                 case .reconnected:
                     await self.refreshInbox()
@@ -108,20 +123,28 @@ final class AppModel {
             let response = try await api.createCode(kind: "rotating")
             code = response.code
             codeExpiresAt = response.expiresAt
-            scheduleRenewal(at: response.expiresAt.addingTimeInterval(-renewLeadTime))
+            // The tier decides the TTL and the free tier's is only 10 minutes, so
+            // the lead time has to scale with the actual lifetime — a fixed lead
+            // longer than the TTL would re-issue instantly in a loop.
+            let lifetime = response.expiresAt.timeIntervalSinceNow
+            let lead = min(renewLeadTime, lifetime / 2)
+            scheduleRenewal(after: lifetime - lead)
         } catch {
+            code = nil
+            codeExpiresAt = nil
             banner = friendly(error)
-            scheduleRenewal(at: Date().addingTimeInterval(renewRetryDelay))
+            scheduleRenewal(after: renewRetryDelay)
         }
     }
 
     // Rotate before the code actually dies. The server keeps the old code alive
     // until its own expiry, so a code already shared with someone still works
     // through the overlap.
-    private func scheduleRenewal(at fireAt: Date) {
+    private func scheduleRenewal(after delay: TimeInterval) {
         renewTask?.cancel()
+        let sleepFor = max(renewMinDelay, delay)
         renewTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(max(0, fireAt.timeIntervalSinceNow)))
+            try? await Task.sleep(for: .seconds(sleepFor))
             guard !Task.isCancelled, let self else { return }
             await self.issueCode()
         }
@@ -139,7 +162,10 @@ final class AppModel {
     func send(url: URL, to recipientCode: String) async {
         guard let api else { return }
         let recipient = recipientCode.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !recipient.isEmpty else { return }
+        guard !recipient.isEmpty else {
+            banner = "Enter the recipient's code first."
+            return
+        }
         banner = nil
         lastSAS = nil
         sendProgress = 0
@@ -199,8 +225,10 @@ final class AppModel {
         codeExpiresAt = nil
         inbox = []
         lastSAS = nil
+        sendProgress = nil
         started = false
-        banner = "Device reset — it re-registers on next launch."
+        banner = "Device reset — registering again."
+        Task { await start() }
     }
 
     private func friendly(_ error: Error) -> String {

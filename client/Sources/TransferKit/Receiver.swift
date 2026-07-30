@@ -31,7 +31,7 @@ public actor Receiver {
         defer { try? FileManager.default.removeItem(at: temp) }
         try SealedStream.openBody(input: downloaded, fileKey: header.fileKey, output: temp)
 
-        let destination = Self.uniqueDestination(directory: directory, name: header.name)
+        let destination = Self.uniqueDestination(directory: directory, name: Self.safeName(header.name))
         try FileManager.default.moveItem(at: temp, to: destination)
 
         try await api.ack(transferID: transferID)
@@ -46,6 +46,17 @@ public actor Receiver {
             hasher.update(data: chunk)
         }
         return Data(hasher.finalize())
+    }
+
+    // The sender chooses header.name, so it must not be able to escape the
+    // destination directory, land as a hidden file, or collide with our temp prefix.
+    private static func safeName(_ name: String) -> String {
+        let stripped = name
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "\0", with: "_")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !stripped.isEmpty, stripped != ".", stripped != ".." else { return "received-file" }
+        return stripped.hasPrefix(".") ? "_" + stripped : stripped
     }
 
     private static func uniqueDestination(directory: URL, name: String) -> URL {

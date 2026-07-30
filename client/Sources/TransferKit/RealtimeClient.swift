@@ -47,9 +47,19 @@ public actor RealtimeClient {
                 backoff = 1
                 if !firstConnect { continuation.yield(.reconnected) }
                 firstConnect = false
-                while !Task.isCancelled {
-                    let message = try await socket.receive()
-                    if let event = Self.parse(message) { continuation.yield(event) }
+                // receive() on a half-open socket (Mac slept, NAT dropped the flow)
+                // never returns and never throws, so a heartbeat has to be what
+                // notices and tears the connection down into the backoff path.
+                try await withThrowingTaskGroup(of: Void.self) { group in
+                    group.addTask { try await self.heartbeat(socket) }
+                    group.addTask {
+                        while !Task.isCancelled {
+                            let message = try await socket.receive()
+                            if let event = Self.parse(message) { continuation.yield(event) }
+                        }
+                    }
+                    try await group.next()
+                    group.cancelAll()
                 }
             } catch {
                 // Connection failed or dropped; fall through to backoff + re-dial.
@@ -69,6 +79,23 @@ public actor RealtimeClient {
             request.setValue("Bearer \(token.base64URLEncodedString())", forHTTPHeaderField: "Authorization")
         }
         return URLSession.shared.webSocketTask(with: request)
+    }
+
+    private struct PingTimeout: Error {}
+
+    private func heartbeat(_ socket: URLSessionWebSocketTask) async throws {
+        while !Task.isCancelled {
+            try await Task.sleep(for: .seconds(30))
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                group.addTask { try await self.ping(socket) }
+                group.addTask {
+                    try await Task.sleep(for: .seconds(10))
+                    throw PingTimeout()
+                }
+                try await group.next()
+                group.cancelAll()
+            }
+        }
     }
 
     private func ping(_ socket: URLSessionWebSocketTask) async throws {

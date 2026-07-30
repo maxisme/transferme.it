@@ -90,6 +90,13 @@ from victims v
 where t.id = v.victim_id
 returning v.victim_id, v.old_status, v.object_key, v.sender_id, v.ciphertext_size, v.created_at;
 
+-- name: DeleteOldTransfers :execrows
+delete from transfer where id in (
+  select id from transfer
+  where status in (2, 3, 4, 5)
+    and coalesce(completed_at, created_at) < now() - interval '30 days'
+  limit 1000);
+
 -- name: ReserveUsage :one
 insert into usage_daily (device_id, day, reserved_bytes)
 values ($1, $2, $3)
@@ -112,6 +119,9 @@ where device_id = $1 and day = $2;
 update usage_daily
 set committed_bytes = greatest(committed_bytes - $3, 0)
 where device_id = $1 and day = $2;
+
+-- name: DeleteOldUsage :execrows
+delete from usage_daily where day < current_date - 30;
 
 -- name: CreditBalance :one
 select coalesce(sum(delta_cents), 0)::bigint as balance

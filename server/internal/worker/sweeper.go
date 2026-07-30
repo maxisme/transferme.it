@@ -28,26 +28,42 @@ func RunSweeper(ctx context.Context, pool *pgxpool.Pool, q *store.Queries, b *bl
 	}
 }
 
-func sweep(ctx context.Context, pool *pgxpool.Pool, q *store.Queries, b *blob.Store, log *slog.Logger) {
-	expired, err := expireAndRefund(ctx, pool, q, log)
-	if err != nil {
-		log.Warn("sweeper: expire tick failed", "error", err)
-		return
-	}
+const (
+	expireBatchSize     = 100
+	expireBatchesPerRun = 10
+)
 
-	if len(expired) > 0 {
-		g := &errgroup.Group{}
-		g.SetLimit(8)
-		for _, row := range expired {
-			row := row
-			g.Go(func() error {
-				if err := b.Delete(ctx, row.ObjectKey); err != nil {
-					log.Warn("sweeper: delete object failed", "error", err, "object_key", row.ObjectKey)
-				}
-				return nil
-			})
+func sweep(ctx context.Context, pool *pgxpool.Pool, q *store.Queries, b *blob.Store, log *slog.Logger) {
+	totalExpired := 0
+	for i := 0; i < expireBatchesPerRun; i++ {
+		expired, err := expireAndRefund(ctx, pool, q, log)
+		if err != nil {
+			log.Warn("sweeper: expire tick failed", "error", err)
+			break
 		}
-		_ = g.Wait()
+		totalExpired += len(expired)
+
+		if len(expired) > 0 {
+			g := &errgroup.Group{}
+			g.SetLimit(8)
+			for _, row := range expired {
+				row := row
+				g.Go(func() error {
+					if err := b.Delete(ctx, row.ObjectKey); err != nil {
+						log.Warn("sweeper: delete object failed", "error", err, "object_key", row.ObjectKey)
+					}
+					return nil
+				})
+			}
+			_ = g.Wait()
+		}
+
+		if len(expired) < expireBatchSize {
+			break
+		}
+		if i == expireBatchesPerRun-1 {
+			log.Warn("sweeper: expiry backlog, batch still full at cap", "expired", totalExpired)
+		}
 	}
 
 	deletedCodes, err := q.DeleteExpiredCodes(ctx)
@@ -56,7 +72,20 @@ func sweep(ctx context.Context, pool *pgxpool.Pool, q *store.Queries, b *blob.St
 		deletedCodes = 0
 	}
 
-	log.Debug("sweeper tick", "expired_transfers", len(expired), "deleted_codes", deletedCodes)
+	deletedTransfers, err := q.DeleteOldTransfers(ctx)
+	if err != nil {
+		log.Warn("sweeper: delete old transfers failed", "error", err)
+		deletedTransfers = 0
+	}
+
+	deletedUsage, err := q.DeleteOldUsage(ctx)
+	if err != nil {
+		log.Warn("sweeper: delete old usage failed", "error", err)
+		deletedUsage = 0
+	}
+
+	log.Debug("sweeper tick", "expired_transfers", totalExpired, "deleted_codes", deletedCodes,
+		"deleted_transfers", deletedTransfers, "deleted_usage", deletedUsage)
 }
 
 func expireAndRefund(ctx context.Context, pool *pgxpool.Pool, q *store.Queries, log *slog.Logger) ([]store.ExpireTransfersRow, error) {
@@ -72,7 +101,7 @@ func expireAndRefund(ctx context.Context, pool *pgxpool.Pool, q *store.Queries, 
 	}()
 
 	qtx := q.WithTx(tx)
-	expired, err := qtx.ExpireTransfers(ctx, 100)
+	expired, err := qtx.ExpireTransfers(ctx, expireBatchSize)
 	if err != nil {
 		return nil, err
 	}
