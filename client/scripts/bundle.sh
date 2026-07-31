@@ -12,6 +12,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$ROOT/.build/release/TransferMeIt" "$APP/Contents/MacOS/TransferMeIt"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "$ROOT/Resources/MenuBarIconTemplate.png" "$APP/Contents/Resources/MenuBarIconTemplate.png"
+cp -R "$ROOT/Resources/Icons" "$APP/Contents/Resources/Icons"
+cp -R "$ROOT/Resources/Fonts" "$APP/Contents/Resources/Fonts"
 
 codesign --force --sign "$SIGN_IDENTITY" \
   --options runtime \

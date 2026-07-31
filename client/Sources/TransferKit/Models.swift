@@ -89,6 +89,7 @@ struct CompleteTransferRequest: Encodable {
 public struct InboxItem: Decodable, Sendable, Identifiable {
     public let transferID: String
     public let ciphertextSize: Int64
+    public let sealedHeader: String?
     public let sas: String
     public let createdAt: Date
     public let expiresAt: Date
@@ -96,6 +97,7 @@ public struct InboxItem: Decodable, Sendable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case transferID = "transfer_id"
         case ciphertextSize = "ciphertext_size"
+        case sealedHeader = "sealed_header"
         case sas
         case createdAt = "created_at"
         case expiresAt = "expires_at"

@@ -3,7 +3,13 @@ import Foundation
 public actor Sender {
     public init() {}
 
-    public func send(file: URL, toCode code: String, api: APIClient, onSAS: @Sendable (String) async -> Void) async throws {
+    public func send(
+        file: URL,
+        toCode code: String,
+        api: APIClient,
+        onSAS: @Sendable (String) async -> Void,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws {
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
 
@@ -32,7 +38,25 @@ public actor Sender {
                 recipientPublicKey: recipientKey
             )
 
-            try await api.upload(file: temp, to: transfer.upload.url, headers: transfer.upload.headers)
+            // A PUT cannot resume, so a retry restarts it — and the presigned URL
+            // cannot be re-minted, so there is no point retrying past its life.
+            var attempt = 0
+            while true {
+                do {
+                    try await api.upload(
+                        file: temp,
+                        to: transfer.upload.url,
+                        headers: transfer.upload.headers,
+                        onProgress: onProgress
+                    )
+                    break
+                } catch let error where !Retry.isFatal(error) {
+                    attempt += 1
+                    guard attempt <= 4, Date() < transfer.upload.expiresAt else { throw error }
+                    onProgress(0)
+                    try await Task.sleep(for: .seconds(Retry.delay(attempt: attempt)))
+                }
+            }
             try await api.completeTransfer(transferID: transfer.transferID, sealedHeader: sealedHeader.base64EncodedString())
         } catch {
             try? await api.cancelTransfer(transferID: transfer.transferID)
