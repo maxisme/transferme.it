@@ -1,0 +1,66 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "transfermeit",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-11-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "transfermeit",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "DEVICE_HUB", "class_name": "DeviceHub" },
+      { "name": "LIMITER", "class_name": "Limiter" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DeviceHub", "Limiter"] }],
+  "triggers": { "crons": ["0 * * * *"] },
+  "vars": {
+    "S3_ENDPOINT": "http://localhost:9000",
+    "S3_REGION": "auto",
+    "S3_BUCKET": "transfers",
+    "S3_PATH_STYLE": "true",
+    "PRESIGN_TTL_SECONDS": "900",
+    "TRANSFER_TTL_SECONDS": "86400",
+    "TRUST_PROXY": "false",
+    "ORPHAN_GRACE_SECONDS": "0"
+  },
+  // The top-level config is the local dev rig (MinIO, throwaway D1). Production
+  // is the only deployed environment; there is no staging.
+  "env": {
+    "production": {
+      "name": "transfermeit",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "transfermeit",
+          "database_id": "01c01fd3-9030-44c1-ac8a-386bb99f3305",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "DEVICE_HUB", "class_name": "DeviceHub" },
+          { "name": "LIMITER", "class_name": "Limiter" }
+        ]
+      },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DeviceHub", "Limiter"] }],
+      "triggers": { "crons": ["0 * * * *"] },
+      "routes": [{ "pattern": "api.transferme.it", "custom_domain": true }],
+      "vars": {
+        "S3_ENDPOINT": "https://88ac6c7ebcb389c95a0a171916d0784a.r2.cloudflarestorage.com",
+        "S3_REGION": "auto",
+        "S3_BUCKET": "transfermeit-files",
+        "S3_PATH_STYLE": "false",
+        "PRESIGN_TTL_SECONDS": "900",
+        "TRANSFER_TTL_SECONDS": "86400",
+        "TRUST_PROXY": "true",
+        "ORPHAN_GRACE_SECONDS": "7200"
+      }
+    }
+  }
+}

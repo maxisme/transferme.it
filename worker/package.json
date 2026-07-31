@@ -1,0 +1,24 @@
+{
+  "name": "transfermeit-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "migrate:local": "wrangler d1 migrations apply transfermeit --local",
+    "migrate:remote": "wrangler d1 migrations apply transfermeit --remote",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "smoke": "bash scripts/smoke.sh",
+    "security": "node scripts/security.mjs"
+  },
+  "dependencies": {
+    "aws4fetch": "^1.0.20"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260730.1",
+    "@types/ws": "^8.18.1",
+    "typescript": "^5.7.3",
+    "wrangler": "^4.116.0",
+    "ws": "^8.21.1"
+  }
+}
